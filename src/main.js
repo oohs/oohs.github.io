@@ -53,7 +53,7 @@ async function renderStudy(study) {
         <div class="page-motto">
           <p class="page-motto-title">aging is damage</p>
           <p class="page-motto-instruction page-motto-stable" id="page-instruction">Rejuvenate the page by perturbing the text. With enough perturbation (or if you press space), you can view the next page state.</p>
-          <p class="page-motto-instruction page-motto-midpoint">Congrats, you've reprogrammed the page! Perturb the dragon to reveal the next state.</p>
+          <p class="page-motto-instruction page-motto-midpoint">Congrats, you've reprogrammed the page! Perturb 龍 to reveal the next state.</p>
         </div>
 
         <nav class="experiment-nav" aria-label="Page age and sound">

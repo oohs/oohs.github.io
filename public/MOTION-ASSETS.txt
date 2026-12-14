@@ -1,11 +1,6 @@
 Motion mask notes
 =================
 
-oriental-loong-mask.avif
-  Original Chinese dragon line drawing created for this site
-  with OpenAI image generation. Each fragment carries a patch of the ink
-  as it settles. The same patches scatter when the dragon is disturbed.
-
 cursive-long-mask.png
   A cleaned sampling crop of Huai Su's cursive rendering of 龍 from
   "Compilation of Cursive Characters" (草字彙), authored by Shi Liang during
@@ -15,4 +10,5 @@ cursive-long-mask.png
   Source:
   https://commons.wikimedia.org/wiki/File:Cursive_characters_dragon.jpg
 
-  On desktop the fragments form a small ink signature beside the dragon.
+  The mask guides the placement of page fragments on desktop and mobile.
+  Its pixels are never substituted for the pieces of the page.

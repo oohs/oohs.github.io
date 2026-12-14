@@ -82,7 +82,7 @@ const FULL_PERFORMANCE_PROFILE = Object.freeze({
 // less work inside each frame. A smaller, area-scaled field and sparse token
 // rotation preserve the silhouette and orbital motion while avoiding the
 // expensive transformed-draw path for most pieces. At rest, the assembled
-// dragon holds still until it is touched, so an idle midpoint costs no frames.
+// character holds still until it is touched, so an idle midpoint costs no frames.
 const MOBILE_PERFORMANCE_PROFILE = Object.freeze({
   localFrameMs: 32,
   pointerFrameMs: 32,

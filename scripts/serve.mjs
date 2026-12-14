@@ -20,7 +20,6 @@ const types = {
 };
 const publicAssets = new Set([
   "/website-preview.png",
-  "/oriental-loong-mask.avif",
   "/cursive-long-mask.png",
   "/lawrence-1.jpg",
   "/lawrence-2.jpg",

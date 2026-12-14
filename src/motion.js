@@ -11,7 +11,6 @@ import {
   photoGrid,
 } from "./photo.js";
 import { createQuality } from "./quality.js";
-import { inkAnchors } from "./dragon.js";
 
 const OWNER_FADE_MS = 180;
 const MAX_VISUAL_GLYPHS = 9;
@@ -71,14 +70,9 @@ const FIT_STEP_PX = 0.25;
 const FLASH_ATTACK_MS = 90;
 const FLASH_DECAY_MS = 430;
 
-// B6 — the assembled dragon does not hold a pose. It wanders on a slow
-// two-axis drift, and its head leans toward the pointer while the body lags
-// behind, which is what makes it read as an animal rather than an arrangement.
-const SWIM_DRIFT_X = 15;
-const SWIM_DRIFT_Y = 9;
+// Keep the assembled type responsive to the pointer.
 const SWIM_SEEK_RANGE = 46;
 const SWIM_SEEK_EASE = 0.42;
-const SWIM_BODY_FOLLOW = 0.42;
 
 const PARTICLE_MODES = new Set([
   "pearl-current",
@@ -292,18 +286,12 @@ function loadSamplingMask(kind) {
     image.onerror = () => reject(new Error(`Unable to load motion mask: ${source}`));
     image.src = source;
   });
-  const promise = Promise.all([
-    load("/oriental-loong-mask.avif?v=2").catch(() => null),
-    load("/cursive-long-mask.png").catch(() => null),
-  ]).then(([dragon, calligraphy]) => ({ dragon, calligraphy }));
+  const promise = load("/cursive-long-mask.png").catch(() => null);
   samplingMaskCache.set(kind, promise);
   return promise;
 }
 
-export function midpointVariantsFor(study, qualityTier = "full") {
-  if (qualityTier === "mobile") {
-    return [{ id: "oriental-dragon", label: "the dragon" }];
-  }
+export function midpointVariantsFor(study) {
   const variants = study.midpointVariants?.length
     ? study.midpointVariants
     : [{ id: study.midpoint, label: study.midpointName || "龍" }];
@@ -1050,84 +1038,17 @@ function assignSparse(values, slots) {
   return output;
 }
 
-function drawLoongMask(context, width, height) {
-  const scale = Math.min(width, height);
-  context.strokeStyle = "#000";
-  context.fillStyle = "#000";
-  context.lineCap = "round";
-  context.lineJoin = "round";
-  context.lineWidth = Math.max(11, scale * 0.055);
-  context.beginPath();
-  context.moveTo(width * 0.08, height * 0.56);
-  context.bezierCurveTo(width * 0.2, height * 0.12, width * 0.34, height * 0.88, width * 0.48, height * 0.5);
-  context.bezierCurveTo(width * 0.59, height * 0.19, width * 0.68, height * 0.7, width * 0.79, height * 0.42);
-  context.stroke();
-
-  context.lineWidth = Math.max(3, scale * 0.009);
-  for (let index = 0; index < 22; index += 1) {
-    const t = index / 21;
-    const x = width * (0.11 + t * 0.65);
-    const y = height * (0.51 + Math.sin(t * Math.PI * 4.25) * 0.105);
-    context.beginPath();
-    context.arc(x, y, scale * 0.018, Math.PI * 0.1, Math.PI * 0.9);
-    context.stroke();
-  }
-
-  const headX = width * 0.82;
-  const headY = height * 0.4;
-  context.beginPath();
-  context.ellipse(headX, headY, scale * 0.09, scale * 0.067, -0.18, 0, TWO_PI);
-  context.fill();
-  context.fillRect(headX + scale * 0.045, headY - scale * 0.012, scale * 0.1, scale * 0.045);
-  context.clearRect(headX + scale * 0.045, headY + scale * 0.006, scale * 0.035, scale * 0.012);
-  for (const eye of [-1, 1]) {
-    context.beginPath();
-    context.arc(headX + scale * 0.018, headY + eye * scale * 0.025, scale * 0.008, 0, TWO_PI);
-    context.fill();
-  }
-
-  context.lineWidth = Math.max(4, scale * 0.014);
-  for (const sign of [-1, 1]) {
-    context.beginPath();
-    context.moveTo(headX - scale * 0.025, headY - scale * 0.04);
-    context.bezierCurveTo(headX - scale * 0.02, headY - scale * 0.14, headX + sign * scale * 0.035, headY - scale * 0.16, headX + sign * scale * 0.055, headY - scale * 0.21);
-    context.stroke();
-    context.beginPath();
-    context.moveTo(headX + scale * 0.05, headY + sign * scale * 0.025);
-    context.bezierCurveTo(headX + scale * 0.15, headY + sign * scale * 0.02, headX + scale * 0.12, headY + sign * scale * 0.12, headX + scale * 0.19, headY + sign * scale * 0.13);
-    context.stroke();
-  }
-
-  for (const [x, y, direction] of [[0.31, 0.48, -1], [0.46, 0.57, 1], [0.59, 0.38, -1], [0.7, 0.5, 1]]) {
-    context.lineWidth = Math.max(5, scale * 0.018);
-    context.beginPath();
-    context.moveTo(width * x, height * y);
-    context.lineTo(width * (x + 0.025), height * (y + direction * 0.14));
-    context.lineTo(width * (x + 0.065), height * (y + direction * 0.2));
-    context.stroke();
-    for (let claw = -1; claw <= 1; claw += 1) {
-      context.beginPath();
-      context.moveTo(width * (x + 0.065), height * (y + direction * 0.2));
-      context.lineTo(width * (x + 0.085 + claw * 0.015), height * (y + direction * 0.23));
-      context.stroke();
-    }
-  }
-}
-
-function maskCandidates(rect, motif, maskWidth, maskHeight, renderScale, count) {
+function maskCandidates(image, rect, motif, maskWidth, maskHeight, renderScale, count) {
   const mask = document.createElement("canvas");
   mask.width = maskWidth;
   mask.height = maskHeight;
   const context = mask.getContext("2d", { willReadFrequently: true });
   context.fillStyle = PAPER;
   context.fillRect(0, 0, maskWidth, maskHeight);
-  if (motif === "dragon") {
-    // A failed AVIF decode must not collapse the valid calligraphy (or the
-    // whole formation) to one point. This restrained parametric loong is only
-    // a recovery path; normal rendering uses the brush drawing.
-    drawLoongMask(context, maskWidth, maskHeight);
+  if (image) {
+    context.drawImage(image, rect.x, rect.y, rect.width, rect.height);
   } else {
-    const fontSize = Math.min(rect.width * 0.92, rect.height * 0.92);
+    const fontSize = Math.min(rect.width * 0.48, rect.height * 0.48);
     context.fillStyle = "#000";
     context.font = `italic 700 ${fontSize}px "Songti SC", "STSong", serif`;
     context.textAlign = "center";
@@ -1182,64 +1103,29 @@ function sampleCandidateLayer(candidates, count, seed) {
   });
 }
 
-function midpointAnchors(count, width, height, kind, maskImages) {
-  const cacheKey = `${kind}:${count}:${Math.round(width)}:${Math.round(height)}`;
+function midpointAnchors(count, width, height, kind, maskImage) {
+  const cacheKey = `${kind}:${count}:${width}:${height}`;
   if (midpointAnchorCache.has(cacheKey)) return midpointAnchorCache.get(cacheKey);
   const renderScale = Math.min(1, 960 / Math.max(width, height));
   const maskWidth = Math.max(1, Math.round(width * renderScale));
   const maskHeight = Math.max(1, Math.round(height * renderScale));
-  const configurations = {
-    "oriental-dragon": { ratio: 0 },
-    "seal-loong": { ratio: 0.06 },
+  // Original cursive-long layout. The ink only supplies destinations:
+  // every rendered piece is still a fragment cut from the page.
+  const size = Math.min(maskWidth, maskHeight) * 1.25;
+  const rect = {
+    x: (maskWidth - size) / 2, y: (maskHeight - size) / 2,
+    width: size, height: size,
   };
-  const configuration = configurations[kind] || configurations["oriental-dragon"];
-  const calligraphyCount = Math.round(count * configuration.ratio);
-  const dragonCount = Math.max(0, count - calligraphyCount);
-  const stackedHeader = width <= 900 && !(width >= 520 && height <= 700 && width > height);
-  const top = Math.min(height * 0.26, stackedHeader ? 118 : 76) * renderScale;
-  const availableHeight = maskHeight * 0.95 - top;
-  const dragonImage = maskImages?.dragon;
-  const sourceWidth = dragonImage?.width || 3;
-  const sourceHeight = dragonImage?.height || 2;
-  // Use more of the width on small screens so the fine contours stay legible.
-  const fit = Math.min(
-    maskWidth * (width < 800 ? 0.92 : 0.78) / sourceWidth,
-    availableHeight * 1.06 / sourceHeight,
-  );
-  const dragonRect = {
-    width: sourceWidth * fit,
-    height: sourceHeight * fit,
-    x: (maskWidth - sourceWidth * fit) / 2,
-    y: top + (availableHeight - sourceHeight * fit) / 2,
-  };
-  // Tuck the signature into the white space below the front claws.
-  const sealSize = Math.min(maskWidth, maskHeight, dragonRect.width * 0.8) * 0.145;
-  const calligraphyRect = {
-    x: dragonRect.x + dragonRect.width * 0.09 - sealSize / 2,
-    y: dragonRect.y + dragonRect.height * 0.815 - sealSize / 2,
-    width: sealSize,
-    height: sealSize,
-  };
-
-  function layer(image, rect, motif, budget, seed) {
-    if (!budget) return [];
-    const ink = inkAnchors(image, rect, renderScale, budget, motif);
-    if (ink.length) return ink;
-    // If the artwork failed to load, form a procedural silhouette from type.
-    const points = maskCandidates(rect, motif, maskWidth, maskHeight, renderScale, budget);
-    return sampleCandidateLayer(points, budget, seed);
-  }
-  const anchors = [
-    ...layer(dragonImage, dragonRect, "dragon", dragonCount, 73),
-    ...layer(maskImages?.calligraphy, calligraphyRect, "calligraphy", calligraphyCount, 947),
-  ].sort((a, b) => hash(a.x * 0.31 + a.y * 0.71) - hash(b.x * 0.31 + b.y * 0.71));
+  const candidates = maskCandidates(maskImage, rect, "calligraphy", maskWidth, maskHeight, renderScale, count);
+  const anchors = sampleCandidateLayer(candidates, count, 947)
+    .sort((a, b) => hash(a.x * 0.31 + a.y * 0.71) - hash(b.x * 0.31 + b.y * 0.71));
   if (!anchors.length) {
     anchors.push(...Array.from({ length: count }, () => ({
-      x: width / 2, y: height / 2, motif: "dragon",
+      x: width / 2, y: height / 2, motif: "calligraphy",
     })));
   }
   midpointAnchorCache.set(cacheKey, anchors);
-  if (midpointAnchorCache.size > 2) midpointAnchorCache.delete(midpointAnchorCache.keys().next().value);
+  if (midpointAnchorCache.size > 8) midpointAnchorCache.delete(midpointAnchorCache.keys().next().value);
   return anchors;
 }
 
@@ -1265,28 +1151,13 @@ function makeTransitionTokens(
   const slots = Math.max(source.length, target.length);
   const sourceSlots = assignSparse(source, slots);
   const targetSlots = assignSparse(target, slots);
-  const midpoint = midpointAnchors(
+  const anchorForSlot = midpointAnchors(
     slots,
     Math.round(width),
     Math.round(height),
     midpointKind,
     maskImage,
   );
-  // Which fragment lands where is biased by what the fragment *is*: the type
-  // builds the character and the photographs build the dragon. Both
-  // orderings are stable, so the hash-scatter inside each group survives and
-  // the loong is still assembled from pieces drawn from all over the page.
-  const slotIsPhotograph = (index) => Boolean(
-    (sourceSlots[index] || source[index % source.length])?.imageTile,
-  );
-  const slotOrder = Array.from({ length: slots }, (_, index) => index)
-    .sort((a, b) => Number(slotIsPhotograph(a)) - Number(slotIsPhotograph(b)));
-  const anchorsByRole = [...midpoint]
-    .sort((a, b) => (a.motif === "calligraphy" ? 0 : 1) - (b.motif === "calligraphy" ? 0 : 1));
-  const anchorForSlot = new Array(slots);
-  slotOrder.forEach((slot, rank) => {
-    anchorForSlot[slot] = anchorsByRole[rank] || midpoint[slot];
-  });
 
   const tokens = Array.from({ length: slots }, (_, index) => {
     const sourceOrigin = sourceSlots[index] || source[index % source.length];
@@ -2186,11 +2057,6 @@ function preparePassiveMidpoint(tokens, bounds) {
     token.passiveMidpoint = {
       u,
       v,
-      silhouette: Math.sin(Math.PI * u) ** 0.68,
-      head: 1 - smoother(clamp((u + 0.38 * v - 0.34) / 0.42)),
-      // How strongly this fragment answers the pointer. The head leads, and a
-      // reduced share of the same pull travels back along the body.
-      lead: 1 - smoother(clamp((u + 0.38 * v - 0.32) / 0.7)),
       dx: token.midpoint.x - centerX,
       dy: token.midpoint.y - centerY,
     };
@@ -2198,35 +2064,8 @@ function preparePassiveMidpoint(tokens, bounds) {
 }
 
 function passiveMidpointOffset(token, time, scene) {
-  const { u, v, silhouette, head, lead, dx, dy } = token.passiveMidpoint;
+  const { u, v, dx, dy } = token.passiveMidpoint;
   const swim = scene.swim;
-
-  if (token.midpointRole !== "calligraphy") {
-    // The face moves together; the wave opens out along the coils and tail.
-    const motionScale = Math.min(1, scene.width / 1100, scene.height / 760);
-    const body = Math.sin(time * 1.42 - u * TWO_PI * 1.35 - v * 2.8);
-    const counter = Math.sin(time * 0.71 + u * TWO_PI * 0.9 - v * 0.8);
-    // B6 — the whole animal drifts on two incommensurate periods, so it never
-    // repeats a position exactly and never sits still enough to read as a
-    // static image.
-    const wanderX = Math.sin(time * 0.184) * SWIM_DRIFT_X
-      + Math.sin(time * 0.317 + 2.1) * SWIM_DRIFT_X * 0.38;
-    const wanderY = Math.cos(time * 0.143) * SWIM_DRIFT_Y
-      + Math.cos(time * 0.263 + 1.3) * SWIM_DRIFT_Y * 0.42;
-    // The head leans toward the pointer; the rest of the body inherits a
-    // fraction of the same pull, delayed along its length, so the turn
-    // propagates backward the way it would in water.
-    const followPhase = Math.sin(time * 1.15 - u * TWO_PI * 1.4);
-    const reach = lead + (1 - lead) * SWIM_BODY_FOLLOW * (0.62 + followPhase * 0.38);
-    const seekX = (swim?.x || 0) * reach;
-    const seekY = (swim?.y || 0) * reach;
-    return {
-      x: (counter * (3 - head * 2) + wanderX + seekX) * motionScale,
-      y: (body * (1 + (1 - head) * (silhouette * 2 + v * 4)) + wanderY + seekY) * motionScale,
-      rotation: 0,
-      scale: 0,
-    };
-  }
 
   // Two incommensurate modes keep the calligraphy just off perfect rest. The
   // deformation is a slow breath and shear, not random particle jitter.
@@ -2361,7 +2200,8 @@ function renderTransition(context, scene, progress, now = performance.now(), opt
   context.globalAlpha = 1;
   drawGlobalField(context, scene, progress, now);
 
-  // Page textures exchange while the ink drawing holds the formation.
+  // Texture changes only while the fragments are holding the 龍 formation.
+  // At every point, the visible units remain clipped pieces of the pages.
   const targetTexture = smoother(clamp((poseProgress - 0.48) / 0.08));
   const sourceTexture = 1 - targetTexture;
   const negativeHeartStrength = study.mode === "negative-field"
@@ -2370,12 +2210,10 @@ function renderTransition(context, scene, progress, now = performance.now(), opt
     : 0;
   const negativeHeartPieces = [];
   const flash = clamp(options.flash || 0);
-  const formStrength = passiveMidpointEnvelope(poseProgress);
   const passiveStrength = scene.passiveMidpointMotion && options.allowPassive !== false
-    ? formStrength
+    ? passiveMidpointEnvelope(poseProgress)
     : 0;
   const passiveTime = now * 0.001;
-  const scatteredInk = [];
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
     const pose = tokenPose(token, poseProgress, index, study, width, height);
@@ -2413,24 +2251,8 @@ function renderTransition(context, scene, progress, now = performance.now(), opt
     const endpointReveal = token.handoff
       ? handoffFragmentMix(token.handoff.fragmentMix ?? 1, poseProgress)
       : baseFragmentReveal;
-    const visibility = enter * leave * baselineReveal * endpointReveal * targetFragmentFade;
-    // The same pose drives the letter and its patch of ink, including the
-    // pointer impulse and spring. No stationary dragon remains behind it.
-    const tile = token.midpoint.tile;
-    if (tile && formStrength > 0.002) {
-      if (formStrength === 1 && !midpointEffect) {
-        // Overlapping cuts of ink on opaque paper match the original shade.
-        // Overlapping transparent ink would darken every cut into a seam.
-        drawAtlasPiece(context, tile.paper, tile, pose, tile.paperDpr, visibility);
-      } else if (midpointEffect) {
-        scatteredInk.push({ tile, pose, alpha: visibility * formStrength });
-      } else {
-        drawAtlasPiece(context, tile.atlas, tile, pose, tile.dpr, visibility * formStrength);
-      }
-    }
-    const pageMix = tile || index >= scene.baseTokenCount ? 1 - formStrength : 1;
-    const existence = visibility * pageMix;
-    if (existence <= 0.002) continue;
+    const existence = enter * leave * baselineReveal
+      * endpointReveal * targetFragmentFade;
     if (study.mode === "ink-depth" && token.handoff && sourceTexture > 0.002) {
       const shadowLife = 1 - smoother(clamp(poseProgress / 0.13));
       const shadowLevel = smoother(token.handoff.level || 0);
@@ -2449,10 +2271,7 @@ function renderTransition(context, scene, progress, now = performance.now(), opt
       negativeHeartPieces.push({ token, pose: { ...pose, scale: (pose.scale || 1) * 2.25 }, existence });
     }
   }
-  // Scattering fragments have transparent paper and travel above the body.
-  for (const { tile, pose, alpha } of scatteredInk) {
-    drawAtlasPiece(context, tile.atlas, tile, pose, tile.dpr, alpha);
-  }
+
   // In Negative-Field Loong the cursive 龍 is literally an absence. Rendering
   // its tagged particle layer last in paper white cuts the historical mask out
   // of the dragon body instead of accidentally adding another black glyph.

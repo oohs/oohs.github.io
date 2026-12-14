@@ -4,7 +4,6 @@ import { readFile, stat } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { STUDIES, getFaces } from "../src/data.js";
-import { splitInk } from "../src/dragon.js";
 import {
   GLOBAL_TRANSITION_TOKEN_LIMIT,
   captureReferenceParticleCount,
@@ -72,7 +71,7 @@ const expectedModes = [
   "sigil-eye",
 ];
 const expectedMidpoints = [
-  "dual-loong",
+  "cursive-long",
 ];
 const fragmentModes = ["sigil-eye"];
 
@@ -81,7 +80,7 @@ assert.equal(
   "vibe-coded. ask claude/codex what's going on, too lazy to write anything here\n",
 );
 
-// Loong Basin is the one public design and has two explicit loong low-energy states.
+// Loong Basin has two pages and one shared calligraphic midpoint.
 assert.equal(STUDIES.length, 1);
 assert.deepEqual(STUDIES.map(({ number }) => number), ["01"]);
 assert.deepEqual(STUDIES.map(({ slug }) => slug), expectedSlugs);
@@ -90,77 +89,24 @@ assert.deepEqual(STUDIES.map(({ midpoint }) => midpoint), expectedMidpoints);
 assert.equal(new Set(STUDIES.map(({ slug }) => slug)).size, 1);
 assert.equal(new Set(STUDIES.map(({ mode }) => mode)).size, 1);
 assert.equal(new Set(STUDIES.map(({ midpoint }) => midpoint)).size, 1);
-// Desktop reserves a small seal for 龍. Mobile gives the dragon every fragment.
-assert.deepEqual(STUDIES[0].midpointVariants.map(({ id }) => id), ["seal-loong"]);
-assert.deepEqual(midpointVariantsFor(STUDIES[0], "full"), STUDIES[0].midpointVariants);
-assert.deepEqual(midpointVariantsFor(STUDIES[0], "lite"), STUDIES[0].midpointVariants);
-assert.deepEqual(
-  midpointVariantsFor(STUDIES[0], "mobile"),
-  [{ id: "oriental-dragon", label: "the dragon" }],
-);
-assert.match(motion, /"seal-loong":[^}]*ratio:\s*0\.06\b/);
-assert.match(motion, /"oriental-dragon":[^}]*ratio:\s*0(?![.\d])/);
-assert.match(motion, /const calligraphyCount = Math\.round\(count \* configuration\.ratio\)/);
-assert.match(motion, /const dragonCount = Math\.max\(0, count - calligraphyCount\)/);
-// Let the dragon reach full contrast at the midpoint.
+// Mobile and desktop use the same 龍; only their particle budgets differ.
+const calligraphy = [{ id: "cursive-long", label: "the 龍 character" }];
+assert.deepEqual(STUDIES[0].midpointVariants, calligraphy);
+for (const tier of ["full", "lite", "mobile"]) {
+  assert.deepEqual(midpointVariantsFor(STUDIES[0], tier), calligraphy);
+}
 assert.doesNotMatch(motion, /MIDPOINT_WASH/);
-assert.match(motion, /const formStrength = passiveMidpointEnvelope\(poseProgress\)/);
-// Type preferentially builds the character; photographs join the dragon.
-assert.match(motion, /const slotIsPhotograph = /);
 assert.match(motion, /imageTile: glyph\.kind === "image"/);
-assert.match(motion, /anchorsByRole/);
-// The two forms behave differently at rest, keyed off the role rather than a
-// scene-wide variant.
-assert.match(motion, /if \(token\.midpointRole !== "calligraphy"\) \{/);
 assert.equal(STUDIES[0].passiveMidpointMotion, true);
 
-// Dense strokes and isolated whiskers must survive the split. Each movable
-// piece has visible ink, no two pieces claim a pixel, and the paper vanishes.
-{
-  const rows = [
-    "............#",
-    ".#####.......",
-    ".##.##.......",
-    ".#####.......",
-    ".............",
-    "...........#.",
-    "#............",
-  ];
-  const width = rows[0].length;
-  const height = rows.length;
-  const marks = rows.join("");
-  const inkCount = marks.split("#").length - 1;
-  const rgba = () => new Uint8ClampedArray(
-    [...marks].flatMap((mark) => mark === "#" ? [0, 0, 0, 255] : [255, 255, 255, 255]),
-  );
-  for (const count of [1, 7, inkCount]) {
-    const pixels = rgba();
-    const tiles = splitInk(pixels, width, height, count);
-    assert.equal(tiles.length, count);
-    const covered = new Set();
-    for (const tile of tiles) {
-      assert.ok([tile.x, tile.y, tile.width, tile.height].every(Number.isInteger));
-      assert.ok(tile.x >= 0 && tile.x + tile.width <= width);
-      assert.ok(tile.y >= 0 && tile.y + tile.height <= height);
-      let hasInk = false;
-      for (let y = tile.y; y < tile.y + tile.height; y += 1) {
-        for (let x = tile.x; x < tile.x + tile.width; x += 1) {
-          const index = y * width + x;
-          assert.ok(!covered.has(index), "overlapping ink tiles");
-          covered.add(index);
-          if (marks[index] === "#") hasInk = true;
-        }
-      }
-      assert.ok(hasInk, "empty ink tile");
-    }
-    for (let i = 0; i < marks.length; i += 1) {
-      assert.equal(pixels[i * 4 + 3], marks[i] === "#" ? 255 : 0);
-      if (marks[i] === "#") assert.ok(covered.has(i), "missing ink");
-    }
-  }
-  assert.deepEqual(splitInk(rgba(), width, height, inkCount + 1), []);
-  assert.deepEqual(splitInk(rgba().fill(255), width, height, 1), []);
-}
+// The character is a destination map only. Animation draws the same clipped
+// 3 × 3 page pieces from departure through the hold and on to the other page.
+assert.match(motion, /if \(mode === "sigil-eye"\) \[columns, rows\] = \[3, 3\]/);
+assert.match(motion, /maskCandidates\(maskImage, rect, "calligraphy"/);
+const transitionDraw = section(motion, "function renderTransition", "function sampleGlyphInk");
+assert.match(transitionDraw, /drawAtlasPiece\(context, sourceAtlas, token\.sourceInk/);
+assert.match(transitionDraw, /drawAtlasPiece\(context, targetAtlas, token\.targetInk/);
+assert.doesNotMatch(transitionDraw, /\.fillText\(|midpoint\.(tile|scrap)|maskImage/);
 
 // Both gates are charges that drain, not counts in a window: they climb while
 // the type is being disturbed and fall back on their own. There is no button,
@@ -212,21 +158,19 @@ for (const removedSlug of [
   );
 }
 
-// Thin brushstrokes compress well. Check the file type and byte-for-byte
-// identity in both builds rather than requiring a large illustration.
-const runtimeMasks = [
-  ["oriental-loong-mask.avif", "image/avif", "ftypavif"],
-  ["cursive-long-mask.png", "image/png", "PNG"],
-];
-for (const [filename, contentType, signature] of runtimeMasks) {
+// The character is the sole shape guide in both the static and worker builds.
+{
+  const filename = "cursive-long-mask.png";
   const sourceAsset = await readFile(resolve(root, "public", filename));
-  assert.ok(sourceAsset.length > 4000 && sourceAsset.subarray(0, 16).includes(signature));
-  const builtAsset = await readFile(resolve(root, "dist", filename));
-  assert.deepEqual(builtAsset, sourceAsset);
+  assert.equal(sourceAsset.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.deepEqual(await readFile(resolve(root, "dist", filename)), sourceAsset);
   const response = await worker.fetch(new Request(`https://example.test/${filename}`));
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get("content-type"), contentType);
+  assert.equal(response.headers.get("content-type"), "image/png");
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), sourceAsset);
+  const retired = "oriental-loong-mask.avif";
+  await assert.rejects(stat(resolve(root, "dist", retired)), { code: "ENOENT" });
+  assert.equal((await worker.fetch(new Request(`https://example.test/${retired}`))).status, 404);
 }
 
 const ogResponse = await worker.fetch(new Request("https://example.test/website-preview.png"));
@@ -299,27 +243,11 @@ assert.match(fragmentLayout, /sourceId:\s*`\$\{glyph\.key\}:/);
 assert.match(motion, /fragmentLayout\(glyph, mode, shapeCache, "transition"\)/);
 assert.match(motion, /0\.618033988749895/);
 
-// Both orientations share one drawing and an independent seal. Missing
-// assets can fall back to the procedural mask without losing the interaction.
+// Neither successful loading nor the fallback may introduce an illustrated dragon.
 const maskLoader = section(motion, "function loadSamplingMask", "function wait");
-assert.match(maskLoader, /Promise\.all\(/);
-assert.match(maskLoader, /load\("\/oriental-loong-mask\.avif(?:\?v=\d+)?"\)/);
-assert.match(maskLoader, /load\("\/cursive-long-mask\.png"\)/);
-assert.match(maskLoader, /\.catch\(\(\) => null\)/);
-assert.match(maskLoader, /\{ dragon, calligraphy \}/);
-assert.match(maskLoader, /samplingMaskCache\.has\(kind\)/);
+assert.match(maskLoader, /\/cursive-long-mask\.png/);
 assert.match(motion, /await loadSamplingMask\(study\.midpoint\)/);
-const midpointSampler = section(motion, "function maskCandidates", "function makeTransitionTokens");
-assert.match(midpointSampler, /candidates\.push\(\{ x:[^}]*motif \}\)/);
-assert.match(midpointSampler, /inkAnchors\(/);
-assert.match(midpointSampler, /maskImages\??\.dragon/);
-assert.match(midpointSampler, /maskImages\??\.calligraphy/);
-assert.match(midpointSampler, /const cacheKey = `\$\{kind\}:\$\{count\}:/);
-for (const kind of expectedMidpoints.slice(1)) assert.match(midpointSampler, new RegExp(`\"${kind}\"`));
-assert.match(midpointSampler, /const step = count > 16000 \? 1 : count > 3200 \? 2 : 3/);
-assert.match(motion, /midpointRole:\s*mid\.motif/);
-assert.match(motion, /motif:\s*token\.midpointRole/);
-assert.match(midpointSampler, /drawLoongMask\(context, maskWidth, maskHeight\)/);
+assert.doesNotMatch(motion, /oriental-loong-mask\.avif|drawLoongMask|oriental-dragon/);
 
 // Release is a true hold followed by an analytic critically damped spring. It
 // must not use the old settling flag or an exponential level interpolation.
@@ -898,7 +826,7 @@ assert.doesNotMatch(main, /<a href="\/">Lawrence Long<\/a>/);
 assert.ok(STUDIES.every((study) => !("labels" in study)));
 
 // The photographs are cut into tiles and pushed through the same pipeline as
-// text, so they explode under the cursor and land in the dragon.
+// text, so they explode under the cursor and join the page transition.
 assert.match(motion, /img\[data-diffuse\]/);
 assert.match(photo, /export const IMAGE_TILE_TARGET = /);
 assert.match(motion, /glyph\.kind === "image"/);
@@ -947,14 +875,14 @@ assert.match(
 );
 assert.match(motion, /function refreshLiveAge\(\)[\s\S]*?\}\s*refreshLiveAge\(\);/);
 // The fixed-width digits are still tokenised like everything else, so the age
-// corrupts and joins the dragon rather than sitting outside the system.
+// corrupts and participates in the transition rather than sitting outside it.
 assert.match(motion, /\.live-age \.glyph-token/);
 assert.ok(getFaces(STUDIES[0].slug)[0].includes('class="live-age"'));
 assert.doesNotMatch(getFaces(STUDIES[0].slug)[0], /data-ui/);
 
 // The photographs corrupt too, on the same clock, by repainting blocks from
 // the wrong place in the source. Tiles are sampled from that canvas, so the
-// damage reaches the hover explosion and the dragon without either knowing.
+// damage reaches the hover explosion and the transition without either knowing.
 assert.match(photo, /export function createPhotos/);
 assert.match(photo, /import \{ RAMP_MS, onsetFrom \} from "\.\/aging\.js"/);
 assert.match(motion, /image\.__photoSurface\?\.canvas \|\| image/);
@@ -1474,7 +1402,7 @@ assert.ok(main.includes(
   "Rejuvenate the page by perturbing the text. With enough perturbation (or if you press space), you can view the next page state.",
 ));
 assert.ok(main.includes(
-  "Congrats, you've reprogrammed the page! Perturb the dragon to reveal the next state.",
+  "Congrats, you've reprogrammed the page! Perturb 龍 to reveal the next state.",
 ));
 assert.doesNotMatch(main, /information corruption|Reverse the age by perturbing/);
 assert.match(styles, /\[data-phase="midpoint"\] \.page-motto-midpoint/);

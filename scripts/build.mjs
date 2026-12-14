@@ -10,7 +10,6 @@ const shellTemplate = await readFile(resolve(root, "index.html"), "utf8");
 const ogImage = await readFile(resolve(root, "public", "website-preview.png"));
 const ogBase64 = ogImage.toString("base64");
 const runtimeAssetFiles = [
-  ["oriental-loong-mask.avif", "image/avif"],
   ["cursive-long-mask.png", "image/png"],
   ["lawrence-1.jpg", "image/jpeg"],
   ["lawrence-2.jpg", "image/jpeg"],

@@ -7,9 +7,9 @@ const liveAge = `<span class="live-age">${formatLiveAge()}</span>`;
 
 const publications = `
   <h2>Featured publications</h2>
-  <p>Xu, P.*; <b>Long, L.Y.</b>*; et al.; Faure, G.† &amp; Zhang, F.† (2026). “RNA-guided transcriptional repression by TIGR-Tas systems.” <i>In revision at Nature Microbiology</i>. (* equal contribution)</p>
-  <p>Paggi, J.M.; <b>Long, L.Y.</b>; Zhang, B. (2026). “Euchromatin forms condensed domains with short active regions on the surface.” <i>Accepted at Nature Genetics</i>.</p>
-  <p>Ahn, R.; D’Souza, A.D.; <b>Long, L.Y.</b>; et al.; White, F.M. (2026). “Uncovering the signaling networks of disseminated glioblastoma cells <i>in vivo</i> with INSIGHT.” <i>Accepted at Nature Communications</i>.</p>
+  <p>Xu, P.*; <b>Long, L.Y.</b>*; et al.; Faure, G.† &amp; Zhang, F.† (2026). “<a class="quiet-link" href="https://doi.org/10.64898/2026.09.09.750476" target="_blank" rel="noopener">RNA-guided transcriptional repression by TIGR-Tas systems</a>.” <i>In revision at Nature Microbiology</i>. (* equal contribution)</p>
+  <p>Paggi, J.M.; <b>Long, L.Y.</b>; Zhang, B. (2026). “<a class="quiet-link" href="https://www.nature.com/articles/s41588-026-02775-9" target="_blank" rel="noopener">Euchromatin forms condensed domains with short active regions on the surface</a>.” <i>Nature Genetics</i>.</p>
+  <p>Ahn, R.; D’Souza, A.D.; <b>Long, L.Y.</b>; et al.; White, F.M. (2026). “<a class="quiet-link" href="https://www.nature.com/articles/s41467-026-76587-0" target="_blank" rel="noopener">Uncovering the signaling networks of disseminated glioblastoma cells <i>in vivo</i> with INSIGHT</a>.” <i>Nature Communications</i>.</p>
   <p class="publication-more">(see full list on
     <a class="brand-link" href="https://scholar.google.com/citations?user=AkYzW8IAAAAJ&amp;hl=en" target="_blank" rel="noopener" aria-label="Google Scholar" title="Google Scholar">
       <span class="brand-icon-frame">

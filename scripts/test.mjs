@@ -1179,24 +1179,32 @@ assert.ok(getFaces(STUDIES[0].slug)[1].includes("got swole in japan"));
 assert.ok(getFaces(STUDIES[0].slug)[0].includes("pic taken by my talented gf in montreal"));
 
 // Featured publications, and a CV that actually exists.
-assert.ok(getFaces(STUDIES[0].slug)[0].includes("Featured publications"));
-assert.ok(/see full list on/i.test(getFaces(STUDIES[0].slug)[0]));
-assert.ok(getFaces(STUDIES[0].slug)[0].includes(
-  "Xu, P.*; <b>Long, L.Y.</b>*; et al.; Faure, G.† &amp; Zhang, F.† (2026). “RNA-guided transcriptional repression by TIGR-Tas systems.”",
-));
-assert.ok(!getFaces(STUDIES[0].slug)[0].includes(
-  "TIGR-Tas diversity reveals co-evolved architecture",
-));
-assert.ok(!getFaces(STUDIES[0].slug)[0].includes("Submitted to Nature Microbiology"));
-assert.ok(getFaces(STUDIES[0].slug)[0].includes(
-  "<i>In revision at Nature Microbiology</i>",
-));
-assert.ok(getFaces(STUDIES[0].slug)[0].includes(
-  "White, F.M. (2026). “Uncovering the signaling networks",
-));
-assert.ok(!getFaces(STUDIES[0].slug)[0].includes(
-  "White, F.M. (2024). “Uncovering the signaling networks",
-));
+const featuredPapers = section(getFaces(STUDIES[0].slug)[0], "<h2>Featured publications</h2>", "<h2>Contact</h2>");
+assert.match(featuredPapers, /see full list on/i);
+assert.doesNotMatch(featuredPapers, /Accepted at|Submitted to Nature Microbiology|TIGR-Tas diversity reveals co-evolved architecture/);
+for (const [authors, title, href, journal] of [
+  [
+    "Xu, P.*; <b>Long, L.Y.</b>*; et al.; Faure, G.† &amp; Zhang, F.†",
+    "RNA-guided transcriptional repression by TIGR-Tas systems",
+    "https://doi.org/10.64898/2026.09.09.750476",
+    "In revision at Nature Microbiology",
+  ],
+  [
+    "Zhang, B.",
+    "Euchromatin forms condensed domains with short active regions on the surface",
+    "https://www.nature.com/articles/s41588-026-02775-9",
+    "Nature Genetics",
+  ],
+  [
+    "White, F.M.",
+    "Uncovering the signaling networks of disseminated glioblastoma cells <i>in vivo</i> with INSIGHT",
+    "https://www.nature.com/articles/s41467-026-76587-0",
+    "Nature Communications",
+  ],
+]) {
+  const link = `<a class="quiet-link" href="${href}" target="_blank" rel="noopener">${title}</a>`;
+  assert.ok(featuredPapers.includes(`${authors} (2026). “${link}.” <i>${journal}</i>.`), title);
+}
 assert.match(data, /aria-label="Google Scholar"/);
 assert.match(data, /src="\/google-scholar\.svg"[^>]*data-diffuse-whole[^>]*data-diffuse-tiles="25"/);
 const cvPath = resolve(root, "public", "cv.pdf");

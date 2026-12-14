@@ -67,9 +67,8 @@ const aboutFace = `
   </figure>
   <p class="opening-line">Hi, I’m Lawrence Long, currently <em>${liveAge}</em> years old.</p>
   <h2>Now</h2>
-  <p>I’m an incoming PhD student in the <a class="quiet-link" href="https://hst.mit.edu/academic-programs/memp" target="_blank" rel="noopener">Harvard–MIT HST MEMP</a> program. I’m interested in deciphering the molecular mechanisms of aging and understanding aging in the context of cellular states, with the goal of developing methods for reversing cellular aging.</p>
-  <p>Graduated from MIT in 2026 in physics and computer science, with a math minor.</p>
-  <p class="research-question">I like thinking about hard problems from a myriad of perspectives, pulling in ideas from physics, AI, biology, and other places to understand “why do we age?”</p>
+  <p>I’m a first-year PhD student (G1) in the <a class="quiet-link" href="https://hst.mit.edu/academic-programs/memp" target="_blank" rel="noopener">Harvard–MIT HST MEMP</a> program. I graduated from MIT in 2026, where I studied physics and computer science and minored in math.</p>
+  <p class="research-question">I’m curious about how some species evolved to live so much longer than others. By comparing species across the tree of life, I hope to uncover the molecular mechanisms behind exceptional longevity and explore whether we can use them to help people stay healthy as they age.</p>
   ${selectedWork}
   ${publications}
   ${contacts}

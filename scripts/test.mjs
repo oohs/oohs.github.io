@@ -1767,12 +1767,13 @@ assert.match(
   styles,
   /@media \(min-width: 620px\) and \(max-width: 999px\) \{[\s\S]*?\.coursework-groups \{[\s\S]*?display: grid;/,
 );
-assert.ok(pageOne.includes("Graduated from MIT in 2026"));
+assert.ok(pageOne.includes("first-year PhD student (G1)"));
+assert.ok(pageOne.includes("graduated from MIT in 2026"));
 assert.ok(pageTwo.includes("gym"));
 assert.ok(pageOne.includes("/cv.pdf") && pageTwo.includes("/cv.pdf"));
 assert.ok(pageOne.includes("Hi, I’m Lawrence Long, currently <em>"));
-assert.ok(pageOne.includes("I like thinking about hard problems from a myriad of perspectives"));
-assert.ok(pageOne.includes("understand “why do we age?”"));
+assert.ok(pageOne.includes("molecular mechanisms behind exceptional longevity"));
+assert.doesNotMatch(pageOne, /incoming PhD|why do we age\?|cellular states|reversing cellular aging/i);
 assert.ok(!pageOne.includes("How I think"));
 const expectedContact = "I’m always happy to connect with people! Especially if you are good at ping pong and in the Boston area, hmu! ;)";
 assert.ok(pageOne.includes(expectedContact) && pageTwo.includes(expectedContact));

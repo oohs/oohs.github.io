@@ -2,9 +2,9 @@ Motion mask notes
 =================
 
 oriental-loong-mask.avif
-  Original raster artwork prepared for this personal-site prototype. It is
-  never displayed directly; the animation samples its dark ink as attractor
-  coordinates for letter fragments and particles.
+  Original Chinese dragon line drawing created for this site
+  with OpenAI image generation. Each fragment carries a patch of the ink
+  as it settles. The same patches scatter when the dragon is disturbed.
 
 cursive-long-mask.png
   A cleaned sampling crop of Huai Su's cursive rendering of 龍 from
@@ -15,5 +15,4 @@ cursive-long-mask.png
   Source:
   https://commons.wikimedia.org/wiki/File:Cursive_characters_dragon.jpg
 
-  The site uses only the high-contrast coordinates of the selected glyph as a
-  particle attractor; the scan itself is not shown.
+  On desktop the fragments form a small ink signature beside the dragon.

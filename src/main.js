@@ -51,8 +51,8 @@ async function renderStudy(study) {
 
       <header class="experience-chrome" data-ui>
         <div class="page-motto">
-          <p class="page-motto-title">aging is information corruption.</p>
-          <p class="page-motto-instruction page-motto-stable" id="page-instruction">The page ages and its text corrupts naturally (or turn the clock hand to speed up aging). Reverse the age by perturbing the text. Above a certain perturbation threshold (or if you press space), you will be able to reprogram the page to an entirely different state!</p>
+          <p class="page-motto-title">aging is damage</p>
+          <p class="page-motto-instruction page-motto-stable" id="page-instruction">Rejuvenate the page by perturbing the text. With enough perturbation (or if you press space), you can view the next page state.</p>
           <p class="page-motto-instruction page-motto-midpoint">Congrats, you've reprogrammed the page! Perturb the dragon to reveal the next state.</p>
         </div>
 

@@ -154,15 +154,15 @@ export const STUDIES = [
     midpointReleaseOmega: 3.8,
     midpoint: "dual-loong",
     midpointVariants: [
-      { id: "seal-loong", label: "the 龍 seal" },
+      { id: "seal-loong", label: "the ink dragon and 龍 seal" },
     ],
     passiveMidpointMotion: true,
-    midpointName: "the 龍 seal",
+    midpointName: "the ink dragon",
     midpointUnits: "loong fragments",
     material: "3 × 3 fitted fragments",
     register: "3 × 3 type fragments / orbital current / dual loong attractor",
     description: "Each letter opens into a fitted three-by-three sigil. Two attractor basins exchange the nine pieces, building orbital momentum without changing the letter’s exact resting footprint.",
-    midpointDescription: "At the midpoint the page settles into one state: a heavy cursive 龍 standing in front of a loong that fills the frame behind it, washed back so the character reads as foreground.",
+    midpointDescription: "The page fragments trace the fine ink contours of a Chinese dragon. On desktop, a small cursive 龍 accompanies it.",
     headings: ["Lawrence Long, Page 1", "Lawrence Long, Page 2"],
   },
 ];

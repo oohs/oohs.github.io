@@ -4,6 +4,7 @@ import { readFile, stat } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { STUDIES, getFaces } from "../src/data.js";
+import { splitInk } from "../src/dragon.js";
 import {
   GLOBAL_TRANSITION_TOKEN_LIMIT,
   captureReferenceParticleCount,
@@ -89,9 +90,7 @@ assert.deepEqual(STUDIES.map(({ midpoint }) => midpoint), expectedMidpoints);
 assert.equal(new Set(STUDIES.map(({ slug }) => slug)).size, 1);
 assert.equal(new Set(STUDIES.map(({ mode }) => mode)).size, 1);
 assert.equal(new Set(STUDIES.map(({ midpoint }) => midpoint)).size, 1);
-// Desktop keeps the established combined attractor: a heavy cursive 龍 in
-// front of a loong that fills the frame behind it. Mobile spends every one of
-// its smaller particle budget on the dragon silhouette.
+// Desktop reserves a small seal for 龍. Mobile gives the dragon every fragment.
 assert.deepEqual(STUDIES[0].midpointVariants.map(({ id }) => id), ["seal-loong"]);
 assert.deepEqual(midpointVariantsFor(STUDIES[0], "full"), STUDIES[0].midpointVariants);
 assert.deepEqual(midpointVariantsFor(STUDIES[0], "lite"), STUDIES[0].midpointVariants);
@@ -99,22 +98,14 @@ assert.deepEqual(
   midpointVariantsFor(STUDIES[0], "mobile"),
   [{ id: "oriental-dragon", label: "the dragon" }],
 );
-assert.match(motion, /"seal-loong": \{/);
-assert.match(motion, /"seal-loong": \{[\s\S]{0,120}ratio:\s*0\.46/);
-assert.match(motion, /"oriental-dragon": \{\s*ratio:\s*0/);
+assert.match(motion, /"seal-loong":[^}]*ratio:\s*0\.06\b/);
+assert.match(motion, /"oriental-dragon":[^}]*ratio:\s*0(?![.\d])/);
 assert.match(motion, /const calligraphyCount = Math\.round\(count \* configuration\.ratio\)/);
 assert.match(motion, /const dragonCount = Math\.max\(0, count - calligraphyCount\)/);
-// The background is washed back, and only while the form is actually held —
-// on the way in and out these are page fragments and must not be dimmed. A
-// pure-dragon mobile scene bypasses that wash entirely.
-assert.match(motion, /const MIDPOINT_WASH = /);
+// Let the dragon reach full contrast at the midpoint.
+assert.doesNotMatch(motion, /MIDPOINT_WASH/);
 assert.match(motion, /const formStrength = passiveMidpointEnvelope\(poseProgress\)/);
-assert.match(
-  motion,
-  /!scene\.hasCalligraphy \|\| token\.midpointRole === "calligraphy"\s*\?\s*1\s*:\s*1 - MIDPOINT_WASH/,
-);
-assert.match(motion, /hasCalligraphy: tokens\.some\(\(token\) => token\.midpointRole === "calligraphy"\)/);
-// Type builds the character; photographs build the wash behind it.
+// Type preferentially builds the character; photographs join the dragon.
 assert.match(motion, /const slotIsPhotograph = /);
 assert.match(motion, /imageTile: glyph\.kind === "image"/);
 assert.match(motion, /anchorsByRole/);
@@ -122,6 +113,54 @@ assert.match(motion, /anchorsByRole/);
 // scene-wide variant.
 assert.match(motion, /if \(token\.midpointRole !== "calligraphy"\) \{/);
 assert.equal(STUDIES[0].passiveMidpointMotion, true);
+
+// Dense strokes and isolated whiskers must survive the split. Each movable
+// piece has visible ink, no two pieces claim a pixel, and the paper vanishes.
+{
+  const rows = [
+    "............#",
+    ".#####.......",
+    ".##.##.......",
+    ".#####.......",
+    ".............",
+    "...........#.",
+    "#............",
+  ];
+  const width = rows[0].length;
+  const height = rows.length;
+  const marks = rows.join("");
+  const inkCount = marks.split("#").length - 1;
+  const rgba = () => new Uint8ClampedArray(
+    [...marks].flatMap((mark) => mark === "#" ? [0, 0, 0, 255] : [255, 255, 255, 255]),
+  );
+  for (const count of [1, 7, inkCount]) {
+    const pixels = rgba();
+    const tiles = splitInk(pixels, width, height, count);
+    assert.equal(tiles.length, count);
+    const covered = new Set();
+    for (const tile of tiles) {
+      assert.ok([tile.x, tile.y, tile.width, tile.height].every(Number.isInteger));
+      assert.ok(tile.x >= 0 && tile.x + tile.width <= width);
+      assert.ok(tile.y >= 0 && tile.y + tile.height <= height);
+      let hasInk = false;
+      for (let y = tile.y; y < tile.y + tile.height; y += 1) {
+        for (let x = tile.x; x < tile.x + tile.width; x += 1) {
+          const index = y * width + x;
+          assert.ok(!covered.has(index), "overlapping ink tiles");
+          covered.add(index);
+          if (marks[index] === "#") hasInk = true;
+        }
+      }
+      assert.ok(hasInk, "empty ink tile");
+    }
+    for (let i = 0; i < marks.length; i += 1) {
+      assert.equal(pixels[i * 4 + 3], marks[i] === "#" ? 255 : 0);
+      if (marks[i] === "#") assert.ok(covered.has(i), "missing ink");
+    }
+  }
+  assert.deepEqual(splitInk(rgba(), width, height, inkCount + 1), []);
+  assert.deepEqual(splitInk(rgba().fill(255), width, height, 1), []);
+}
 
 // Both gates are charges that drain, not counts in a window: they climb while
 // the type is being disturbed and fall back on their own. There is no button,
@@ -173,20 +212,21 @@ for (const removedSlug of [
   );
 }
 
-// Both independently sampled masks must survive the static and worker builds.
+// Thin brushstrokes compress well. Check the file type and byte-for-byte
+// identity in both builds rather than requiring a large illustration.
 const runtimeMasks = [
-  ["oriental-loong-mask.avif", "image/avif", 100000],
-  ["cursive-long-mask.png", "image/png", 4000],
+  ["oriental-loong-mask.avif", "image/avif", "ftypavif"],
+  ["cursive-long-mask.png", "image/png", "PNG"],
 ];
-for (const [filename, contentType, minimumBytes] of runtimeMasks) {
-  const sourceAsset = await stat(resolve(root, "public", filename));
-  assert.ok(sourceAsset.size > minimumBytes, `${filename} looks incomplete`);
-  const builtAsset = await stat(resolve(root, "dist", filename));
-  assert.equal(builtAsset.size, sourceAsset.size);
+for (const [filename, contentType, signature] of runtimeMasks) {
+  const sourceAsset = await readFile(resolve(root, "public", filename));
+  assert.ok(sourceAsset.length > 4000 && sourceAsset.subarray(0, 16).includes(signature));
+  const builtAsset = await readFile(resolve(root, "dist", filename));
+  assert.deepEqual(builtAsset, sourceAsset);
   const response = await worker.fetch(new Request(`https://example.test/${filename}`));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type"), contentType);
-  assert.equal((await response.arrayBuffer()).byteLength, sourceAsset.size);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), sourceAsset);
 }
 
 const ogResponse = await worker.fetch(new Request("https://example.test/website-preview.png"));
@@ -259,12 +299,11 @@ assert.match(fragmentLayout, /sourceId:\s*`\$\{glyph\.key\}:/);
 assert.match(motion, /fragmentLayout\(glyph, mode, shapeCache, "transition"\)/);
 assert.match(motion, /0\.618033988749895/);
 
-// Both assets are loaded together, sampled independently, and tagged so every
-// token knows whether it belongs to dragon anatomy or calligraphy. Study 01
-// uses one pure layer per randomly chosen attractor.
+// Both orientations share one drawing and an independent seal. Missing
+// assets can fall back to the procedural mask without losing the interaction.
 const maskLoader = section(motion, "function loadSamplingMask", "function wait");
 assert.match(maskLoader, /Promise\.all\(/);
-assert.match(maskLoader, /load\("\/oriental-loong-mask\.avif"\)/);
+assert.match(maskLoader, /load\("\/oriental-loong-mask\.avif(?:\?v=\d+)?"\)/);
 assert.match(maskLoader, /load\("\/cursive-long-mask\.png"\)/);
 assert.match(maskLoader, /\.catch\(\(\) => null\)/);
 assert.match(maskLoader, /\{ dragon, calligraphy \}/);
@@ -272,14 +311,11 @@ assert.match(maskLoader, /samplingMaskCache\.has\(kind\)/);
 assert.match(motion, /await loadSamplingMask\(study\.midpoint\)/);
 const midpointSampler = section(motion, "function maskCandidates", "function makeTransitionTokens");
 assert.match(midpointSampler, /candidates\.push\(\{ x:[^}]*motif \}\)/);
-assert.match(midpointSampler, /maskCandidates\([\s\S]*?dragonImage,[\s\S]*?"dragon"/);
-assert.match(midpointSampler, /maskCandidates\([\s\S]*?maskImages\?\.calligraphy,[\s\S]*?"calligraphy"/);
+assert.match(midpointSampler, /inkAnchors\(/);
+assert.match(midpointSampler, /maskImages\??\.dragon/);
+assert.match(midpointSampler, /maskImages\??\.calligraphy/);
 assert.match(midpointSampler, /const cacheKey = `\$\{kind\}:\$\{count\}:/);
 for (const kind of expectedMidpoints.slice(1)) assert.match(midpointSampler, new RegExp(`\"${kind}\"`));
-assert.match(midpointSampler, /"oriental-dragon"[^}]*ratio:\s*0/);
-assert.match(midpointSampler, /"cursive-long"[\s\S]*?ratio:\s*1/);
-assert.match(midpointSampler, /dragonCount\s*\?\s*maskCandidates/);
-assert.match(midpointSampler, /calligraphyCount\s*\?\s*maskCandidates/);
 assert.match(midpointSampler, /const step = count > 16000 \? 1 : count > 3200 \? 2 : 3/);
 assert.match(motion, /midpointRole:\s*mid\.motif/);
 assert.match(motion, /motif:\s*token\.midpointRole/);
@@ -398,8 +434,7 @@ assert.match(motion, /animateProgress\(scene, MIDPOINT_PROGRESS, 1, study\.resol
 const midpointEntry = section(motion, "async function transitionToMidpoint", "async function resolveMidpoint");
 assert.doesNotMatch(midpointEntry, /setTimeout\([^)]*resolveMidpoint|animateProgress\(scene, MIDPOINT_PROGRESS, 1/);
 
-// Study 01 chooses and locks one of two pure attractors. The already-random
-// queued variant is prewarmed alone, cached separately, and remains alive.
+// Prewarm only the selected variant, cache it separately, and keep it alive.
 assert.match(motion, /function chooseMidpointVariant/);
 assert.match(motion, /crypto\?\.getRandomValues/);
 assert.match(motion, /let queuedMidpoint = chooseMidpointVariant\(midpointVariants\)/);
@@ -416,7 +451,6 @@ assert.match(motion, /const queryRadius = radius \+ MIDPOINT_MAX_VISUAL_DISPLACE
 assert.match(motion, /retiredMidpointEffects\?\.get|retiredEffects\?\.get/);
 assert.match(motion, /options\.allowPassive !== false/);
 assert.match(motion, /equilibriumAlive[\s\S]*requestAnimationFrame\(drawMidpoint\)/);
-assert.match(motion, /"cursive-long"[\s\S]*?size:\s*1\.25/);
 assert.match(motion, /function rebuildMidpointSceneForResize/);
 assert.match(motion, /phase === "midpoint" && activeScene/);
 
@@ -815,7 +849,7 @@ assert.doesNotMatch(clockKeyboard, /immediate: true/);
 assert.match(motion, /this page is \$\{Math\.floor\(whole \/ 60\)\}/);
 assert.doesNotMatch(motion, /passage|burden/i);
 // The motto is the argument the whole page is making.
-assert.match(main, /aging is information corruption\./);
+assert.ok(main.includes('<p class="page-motto-title">aging is damage</p>'));
 
 // The reset happens on the way *into* the attractor, not on the way out.
 const enterBody = section(motion, "async function transitionToMidpoint", "async function resolveMidpoint");
@@ -1437,12 +1471,12 @@ assert.match(animateBody, /quality\.sample\(now\)[\s\S]{0,400}invalidateScenes\(
 assert.match(main, /page-motto-stable/);
 assert.match(main, /page-motto-midpoint/);
 assert.ok(main.includes(
-  "The page ages and its text corrupts naturally (or turn the clock hand to speed up aging). Reverse the age by perturbing the text. Above a certain perturbation threshold (or if you press space), you will be able to reprogram the page to an entirely different state!",
+  "Rejuvenate the page by perturbing the text. With enough perturbation (or if you press space), you can view the next page state.",
 ));
 assert.ok(main.includes(
   "Congrats, you've reprogrammed the page! Perturb the dragon to reveal the next state.",
 ));
-assert.ok(/aging is information corruption/.test(main));
+assert.doesNotMatch(main, /information corruption|Reverse the age by perturbing/);
 assert.match(styles, /\[data-phase="midpoint"\] \.page-motto-midpoint/);
 
 // Icon and preview copy. There is one authoritative browser-tab candidate;
@@ -1814,11 +1848,7 @@ assert.ok(pageOne.includes("understand “why do we age?”"));
 assert.ok(!pageOne.includes("How I think"));
 const expectedContact = "I’m always happy to connect with people! Especially if you are good at ping pong and in the Boston area, hmu! ;)";
 assert.ok(pageOne.includes(expectedContact) && pageTwo.includes(expectedContact));
-assert.match(main, /aging is information corruption\./);
-assert.match(
-  main,
-  /The page ages and its text corrupts naturally \(or turn the clock hand to speed up aging\)\./,
-);
+assert.doesNotMatch(main, /The page ages and its text corrupts naturally/);
 assert.match(main, /Congrats, you've reprogrammed the page!/);
 assert.match(main, /aria-describedby="page-instruction"/);
 assert.match(main, /class="page-motto-instruction page-motto-stable" id="page-instruction"/);
